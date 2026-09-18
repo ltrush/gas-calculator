@@ -1,0 +1,94 @@
+{
+ "code": "Ok",
+ "routes": [
+  {
+   "legs": [
+    {
+     "steps": [],
+     "weight": 25660.1,
+     "summary": "",
+     "duration": 25660.1,
+     "distance": 614620
+    }
+   ],
+   "weight_name": "routability",
+   "geometry": {
+    "coordinates": [
+     [
+      -118.243564,
+      34.052335
+     ],
+     [
+      -118.24398,
+      34.052622
+     ],
+     [
+      -118.244113,
+      34.052714
+     ],
+     [
+      -118.244311,
+      34.052844
+     ],
+     [
+      -118.244351,
+      34.05287
+     ],
+     [
+      -118.244473,
+      34.052956
+     ],
+     [
+      -118.244592,
+      34.053032
+     ],
+     [
+      -118.244631,
+      34.053056
+     ],
+     [
+      -118.245081,
+      34.053344
+     ],
+     [
+      -118.24543,
+      34.053564
+     ],
+     [
+      -118.245537,
+      34.05364
+     ],
+     [
+      -118.245433,
+      34.053754
+     ]
+    ],
+    "type": "LineString"
+   },
+   "weight": 25660.1,
+   "duration": 25660.1,
+   "distance": 614620
+  }
+ ],
+ "waypoints": [
+  {
+   "hint": "xjMAgE29Z4YCAAAAOAAAACkAAAAAAAAAXhXjP_WDR0KuJpRBAAAAAAIAAAA4AAAAKQAAAAAAAACcfgAAFL_z-O-YBwKMvvP4aJgHAgYAXxMAAAAA",
+   "location": [
+    -118.243564,
+    34.052335
+   ],
+   "name": "West 1st Street",
+   "distance": 19.54038325
+  },
+  {
+   "hint": "HyBkhP___38BAAAACgAAAG4AAAAAAAAAbR8KQKgnckGDOrxCAAAAAAEAAAAKAAAAbgAAAAAAAACcfgAABwe0-FtmQAI4B7T4NGZAAgoA3wIAAAAA",
+   "location": [
+    -122.419449,
+    37.774939
+   ],
+   "name": "Market Street",
+   "distance": 6.113370478
+  }
+ ],
+ "_fixture_note": "Real OSRM response for LA -> SF captured 2026-09-17; geometry trimmed to 12 points to keep the fixture small."
+}

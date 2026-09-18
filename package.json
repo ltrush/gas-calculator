@@ -1,0 +1,11 @@
+{
+  "name": "gas-trip-cost",
+  "version": "0.1.0",
+  "private": true,
+  "description": "How much will gas cost to drive from A to B in a 2026 Camry XSE?",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}

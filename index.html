@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gas cost</title>
+  <meta name="description" content="What a drive will cost in gas for a 2026 Camry XSE, using this week's California fuel prices.">
+  <meta name="theme-color" content="#006747">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&family=Public+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <div>
+        <p class="eyebrow">2026 Camry XSE · regular unleaded</p>
+        <h1>How much for gas?</h1>
+      </div>
+      <button id="openSettings" class="icon-btn" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <form id="tripForm" class="card" autocomplete="off" novalidate>
+      <div class="route">
+        <div class="field">
+          <label for="from">From</label>
+          <input id="from" name="from" type="text" placeholder="Santa Monica, CA" enterkeyhint="next"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fromList" aria-haspopup="listbox">
+          <ul id="fromList" class="suggestions" role="listbox" aria-label="Places matching From" hidden></ul>
+        </div>
+        <div class="field">
+          <label for="to">To</label>
+          <input id="to" name="to" type="text" placeholder="An address or a city" enterkeyhint="go"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="toList" aria-haspopup="listbox">
+          <ul id="toList" class="suggestions" role="listbox" aria-label="Places matching To" hidden></ul>
+        </div>
+        <button id="swap" class="swap" type="button" aria-label="Swap start and destination" title="Swap">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="options">
+        <label class="switch">
+          <input id="roundTrip" type="checkbox">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span>Round trip</span>
+        </label>
+        <div class="mpg">
+          <label for="mpg">mpg</label>
+          <input id="mpg" type="number" inputmode="decimal" min="5" max="150" step="0.5">
+          <span class="help">EPA: 47 city · 45 hwy · 46 combined</span>
+        </div>
+      </div>
+
+      <button id="calculate" class="cta" type="submit">Calculate gas cost</button>
+      <p id="error" class="error" role="alert" hidden></p>
+    </form>
+
+    <section class="sign" id="sign" aria-live="polite" aria-label="Trip cost">
+      <div class="sign__row">
+        <span class="sign__dest" id="signDest">Where to?</span>
+        <span class="sign__miles" id="signMiles">— mi</span>
+      </div>
+      <p class="sign__meta" id="signMeta">Pick a start and a destination</p>
+      <div class="sign__rule" role="presentation"></div>
+      <p class="sign__cost" id="signCost">$—</p>
+      <p class="sign__price" id="signPrice"></p>
+    </section>
+    <p id="notice" class="notice" hidden></p>
+
+    <div id="map" class="map" hidden aria-label="Route map"></div>
+
+    <footer class="credits">
+      Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+      Routing by <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> ·
+      Search by <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> ·
+      Fuel prices by <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noopener">U.S. EIA</a>
+    </footer>
+  </main>
+
+  <dialog id="settings" class="dialog" aria-labelledby="settingsTitle">
+    <form method="dialog">
+      <h2 id="settingsTitle">Settings</h2>
+      <div class="field">
+        <label for="apiKey">EIA API key</label>
+        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key">
+        <p class="help">A built-in key is already in use. Paste your own to replace it, or leave blank to keep the built-in one.
+          Free from <a href="https://www.eia.gov/opendata/register.php" target="_blank" rel="noopener">eia.gov/opendata</a>.
+          Stays in this browser only.</p>
+      </div>
+      <div class="dialog__actions">
+        <button type="submit" value="cancel" class="btn btn--ghost">Cancel</button>
+        <button type="submit" value="save" class="btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript><p class="notice">This calculator needs JavaScript to look up routes and prices.</p></noscript>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
