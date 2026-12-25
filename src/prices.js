@@ -7,7 +7,8 @@ const REGULAR_GASOLINE = 'EPMR';
 export function areaFor(place) {
   const state = stateAbbr(place?.state);
   if (!state) return null;
-  const county = normalizeCounty(place.county);
+  // San Francisco is both a city and a county, so Photon gives its places no county.
+  const county = normalizeCounty(place.county) ?? (place.city === 'San Francisco' ? 'San Francisco' : undefined);
   const code = COUNTY_AREAS[state]?.[county] ?? STATE_AREAS[state] ?? NATIONAL_AREA;
   return { code, label: AREA_LABELS[code] };
 }

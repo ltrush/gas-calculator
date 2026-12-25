@@ -1,10 +1,12 @@
-import { metersToMiles, tripCost, formatMoney, formatMiles, formatDuration } from './calc.js';
+import { metersToMiles, tripCost, formatMoney, formatDuration } from './calc.js';
 import { suggest } from './geocode.js';
 import { drivingRoute, NoRouteError } from './route.js';
 import { areaFor, fetchLatestPrices, blendPrice } from './prices.js';
 import { EIA_API_KEY } from './config.js';
 
-const STORAGE_KEY = 'gas-trip-cost.v1';
+// Every tool on luketrusheim.com shares one localStorage, so the key starts with the repo name.
+const STORAGE_KEY = 'gas-calculator:state';
+const OLD_STORAGE_KEY = 'gas-trip-cost.v1';
 const DEFAULT_MPG = 46;                          // EPA combined, 2026 Camry XSE FWD
 const CALIFORNIA_CENTER = { lat: 36.8, lon: -119.4 };
 const SEED_PRICE = { price: 5.83, period: '2026-09-14' }; // EIA California average; used until a key is added
@@ -15,7 +17,14 @@ const MIN_QUERY_LENGTH = 3;
 
 // ---------- state ----------
 function loadSaved() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {}; } catch { return {}; }
+  try {
+    const old = localStorage.getItem(OLD_STORAGE_KEY);
+    if (old !== null) {
+      if (localStorage.getItem(STORAGE_KEY) === null) localStorage.setItem(STORAGE_KEY, old);
+      localStorage.removeItem(OLD_STORAGE_KEY);
+    }
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {};
+  } catch { return {}; }
 }
 const saved = loadSaved();
 const state = {
@@ -41,18 +50,18 @@ const $ = (id) => document.getElementById(id);
 const el = {
   form: $('tripForm'), from: $('from'), to: $('to'), fromList: $('fromList'), toList: $('toList'),
   swap: $('swap'), roundTrip: $('roundTrip'), mpg: $('mpg'), calculate: $('calculate'), error: $('error'),
-  sign: $('sign'), signDest: $('signDest'), signMiles: $('signMiles'), signMeta: $('signMeta'),
-  signCost: $('signCost'), signPrice: $('signPrice'), notice: $('notice'), map: $('map'),
+  result: $('result'), resultCost: $('resultCost'), resultTrip: $('resultTrip'), resultPrice: $('resultPrice'),
+  notice: $('notice'), map: $('map'),
   openSettings: $('openSettings'), settings: $('settings'), apiKey: $('apiKey'),
 };
 
 // ---------- errors ----------
 class PlaceNotFoundError extends Error {
-  constructor(query) { super(`Couldn't find "${query}". Try adding a city or state.`); this.name = 'PlaceNotFoundError'; }
+  constructor(query) { super(`I couldn’t find “${query}”. Try adding a city or state.`); this.name = 'PlaceNotFoundError'; }
 }
 function describe(error) {
   if (error instanceof NoRouteError || error instanceof PlaceNotFoundError) return error.message;
-  if (error.name === 'TimeoutError' || error.name === 'AbortError') return "The routing service didn't answer. Try again in a moment.";
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') return "The routing service didn’t answer. Try again in a moment.";
   return error.message || 'Something went wrong. Try again.';
 }
 function showError(message) {
@@ -166,9 +175,9 @@ async function ensurePrices(codes, signal) {
 }
 
 function priceWarning(error) {
-  const reason = error.name === 'TimeoutError' || error.name === 'AbortError' ? "the EIA didn't answer" : error.message;
+  const reason = error.name === 'TimeoutError' || error.name === 'AbortError' ? "the EIA didn’t answer" : error.message;
   const fallback = state.priceMode === 'manual' ? 'your price' : 'the last known price';
-  return `Couldn't fetch this week's prices (${reason}). Using ${fallback}.`;
+  return `I couldn’t get this week’s prices (${reason}), so this uses ${fallback}.`;
 }
 
 /** The price per gallon in effect and where it came from. */
@@ -193,24 +202,24 @@ function weekLabel(period) {
   if (!y || !m || !d) return period;
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
-const perGallon = (price) => `$${price.toFixed(2)}/gal`;
+const perGallon = (price) => `$${price.toFixed(2)} a gallon`;
 
 function renderPriceLine(p) {
-  const line = el.signPrice;
+  const line = el.resultPrice;
   line.replaceChildren();
   const text = (s) => line.append(document.createTextNode(s));
   const link = (label, onClick) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'link'; b.textContent = label;
+    b.type = 'button'; b.className = 'text-button'; b.textContent = label;
     b.addEventListener('click', onClick);
     line.append(b);
   };
 
   if (p.source === 'manual') {
-    text('Regular at $');
+    text('Using your price of $ ');
     const input = document.createElement('input');
     input.type = 'number'; input.step = '0.01'; input.min = '0.5'; input.max = '20';
-    input.inputMode = 'decimal'; input.className = 'price-input';
+    input.inputMode = 'decimal';
     input.setAttribute('aria-label', 'Price per gallon');
     input.value = p.price.toFixed(2);
     input.addEventListener('input', () => {
@@ -218,27 +227,22 @@ function renderPriceLine(p) {
       if (value > 0) { state.manualPrice = value; persist(); renderNumbers(); }
     });
     line.append(input);
-    text('/gal · your price · ');
-    link(state.apiKey ? 'Use EIA prices' : 'Use the California average', () => {
-      state.priceMode = 'auto'; persist(); render();
-    });
+    text(' a gallon. ');
+    link('Use the average price', () => { state.priceMode = 'auto'; persist(); render(); });
     return;
   }
 
-  text(`Regular at ${perGallon(p.price)} · `);
   if (p.source === 'eia') {
     const [a, b] = p.quotes;
-    if (b && a.code !== b.code) text(`avg of ${a.label} ${perGallon(a.price)} and ${b.label} ${perGallon(b.price)}`);
-    else text(`${a.label} ${perGallon(a.price)}`);
-    text(` · EIA week of ${weekLabel(p.period)} · `);
+    text(b && a.code !== b.code
+      ? `Regular is ${perGallon(p.price)}, averaged from ${a.label} ($${a.price.toFixed(2)}) and ${b.label} ($${b.price.toFixed(2)}) for the week of ${weekLabel(p.period)}. `
+      : `Regular is ${perGallon(p.price)} (${a.label}, week of ${weekLabel(p.period)}). `);
   } else {
-    text(`California average, week of ${weekLabel(p.period)} · `);
-    link(state.apiKey ? 'Check your EIA key' : "Add your EIA key for this week's prices", openSettings);
-    text(' · ');
+    text(`Regular is ${perGallon(p.price)} (California, week of ${weekLabel(p.period)}). `);
   }
-  link('Edit', () => {
+  link('Change the price', () => {
     state.priceMode = 'manual'; state.manualPrice = p.price; persist(); render();
-    el.signPrice.querySelector('input')?.focus();
+    el.resultPrice.querySelector('input')?.focus();
   });
 }
 
@@ -247,40 +251,21 @@ function destinationName(place) {
   return place.city ?? place.label.split(',')[0];
 }
 
-/** Overpass sets a bare "·" too tight, so separators get their own spacing. */
-function setMeta(parts) {
-  el.signMeta.replaceChildren();
-  parts.forEach((part, i) => {
-    if (i) {
-      const sep = document.createElement('span');
-      sep.className = 'sep'; sep.setAttribute('aria-hidden', 'true'); sep.textContent = '·';
-      el.signMeta.append(sep);
-    }
-    el.signMeta.append(document.createTextNode(part));
-  });
-}
-
-/** Destination, distance, meta line and cost. Leaves the price line alone so typing a price keeps focus. */
+/** The cost and trip details. Leaves the price line alone so typing a price keeps focus. */
 function renderNumbers(p = pricing()) {
   const { from, to, route } = state;
-  if (route && from && to) {
-    const miles = metersToMiles(route.meters);
-    const r = tripCost({ miles, mpg: state.mpg, pricePerGallon: p.price, roundTrip: state.roundTrip });
-    el.signDest.textContent = destinationName(to);
-    el.signMiles.textContent = formatMiles(miles);
-    setMeta(state.roundTrip
-      ? ['Round trip', `${formatMiles(r.miles)} total`, `${formatDuration(route.seconds)} each way`, `${r.gallons.toFixed(1)} gal`]
-      : ['One way', formatDuration(route.seconds), `${r.gallons.toFixed(1)} gal`]);
-    el.signCost.textContent = formatMoney(r.cost);
-  } else {
-    el.signDest.textContent = to ? destinationName(to) : 'Where to?';
-    el.signMiles.textContent = '— mi';
-    el.signMeta.textContent = from && to ? 'Ready to calculate' : 'Pick a start and a destination';
-    el.signCost.textContent = '$—';
-  }
+  el.result.hidden = !(route && from && to);
+  if (el.result.hidden) return;
+  const miles = metersToMiles(route.meters);
+  const r = tripCost({ miles, mpg: state.mpg, pricePerGallon: p.price, roundTrip: state.roundTrip });
+  const gallons = `${r.gallons.toFixed(1)} gallons`;
+  el.resultCost.textContent = `${formatMoney(r.cost)} to ${destinationName(to)}${state.roundTrip ? ' and back' : ''}`;
+  el.resultTrip.textContent = state.roundTrip
+    ? `${r.miles.toFixed(1)} miles in total, ${formatDuration(route.seconds)} each way, using ${gallons}.`
+    : `${miles.toFixed(1)} miles, ${formatDuration(route.seconds)}, using ${gallons}.`;
 }
 
-function renderSign() {
+function renderResult() {
   const p = pricing();
   renderNumbers(p);
   renderPriceLine(p);
@@ -289,7 +274,7 @@ function renderSign() {
 function render() {
   el.mpg.value = state.mpg;
   el.roundTrip.checked = state.roundTrip;
-  renderSign();
+  renderResult();
   showNotice(state.priceWarning);
 }
 
@@ -319,13 +304,7 @@ function renderMap(route) {
 function forgetRoute() {
   state.route = null;
   el.map.hidden = true;
-  renderSign();
-}
-
-function postSign() {
-  el.sign.classList.remove('is-posted');
-  void el.sign.offsetWidth; // restart the animation
-  el.sign.classList.add('is-posted');
+  renderResult();
 }
 
 // ---------- calculate ----------
@@ -337,7 +316,7 @@ async function resolvePlace(text, signal) {
 
 function setBusy(busy) {
   el.calculate.disabled = busy;
-  el.calculate.textContent = busy ? 'Finding route…' : 'Calculate gas cost';
+  el.calculate.textContent = busy ? 'Finding the route…' : 'Calculate gas cost';
 }
 
 async function calculate() {
@@ -364,7 +343,6 @@ async function calculate() {
     state.route = route;
     render();
     renderMap(route);
-    postSign();
   } catch (error) {
     showError(describe(error));
   } finally {
@@ -374,7 +352,7 @@ async function calculate() {
 
 // ---------- settings ----------
 function openSettings() {
-  el.apiKey.value = state.apiKey;
+  el.apiKey.value = state.apiKey === EIA_API_KEY ? '' : state.apiKey;
   el.settings.showModal();
 }
 el.openSettings.addEventListener('click', openSettings);
@@ -409,10 +387,10 @@ el.swap.addEventListener('click', () => {
   persist();
   forgetRoute();
 });
-el.roundTrip.addEventListener('change', () => { state.roundTrip = el.roundTrip.checked; persist(); renderSign(); });
+el.roundTrip.addEventListener('change', () => { state.roundTrip = el.roundTrip.checked; persist(); renderResult(); });
 el.mpg.addEventListener('input', () => {
   const value = Number(el.mpg.value);
-  if (value > 0) { state.mpg = value; persist(); renderSign(); }
+  if (value > 0) { state.mpg = value; persist(); renderResult(); }
 });
 el.form.addEventListener('submit', (event) => { event.preventDefault(); calculate(); });
 
