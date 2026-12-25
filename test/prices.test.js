@@ -12,6 +12,10 @@ test('areaFor tolerates a trailing "County" in the county name', () => {
   assert.equal(areaFor(place('Oakland', 'Alameda County', 'CA')).code, 'Y05SF');
 });
 
+test('areaFor uses the San Francisco area for the city, which Photon returns without a county', () => {
+  assert.deepEqual(areaFor(place('San Francisco', undefined, 'CA')), { code: 'Y05SF', label: 'San Francisco' });
+});
+
 test('areaFor falls back to California statewide outside the EIA city areas', () => {
   assert.deepEqual(areaFor(place('Palo Alto', 'Santa Clara', 'CA')), { code: 'SCA', label: 'California' });
   assert.equal(areaFor(place('Fresno', 'Fresno', 'CA')).code, 'SCA');
